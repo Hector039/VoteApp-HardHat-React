@@ -1,0 +1,39 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_28-dfd3a4baf2485449f30777ce9b67ae9453dc20ff",
+  "solcVersion": "0.8.28",
+  "solcLongVersion": "0.8.28+commit.7893614a",
+  "userSourceNameMap": {
+    "contracts/Vote.sol": "project/contracts/Vote.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "cancun",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode",
+            "evm.deployedBytecode",
+            "evm.methodIdentifiers",
+            "metadata"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/Vote.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.28;\n\ncontract Vote {\n    //variables\n\n    ///voters\n    mapping(address => bool) public isRegistered;\n    mapping(address => bool) public isApproved;\n    mapping(address => bool) public asVoted;\n\n    ///candidates\n    struct Candidate { string name; uint votes; bool exists; }\n    mapping (uint => Candidate) public candidates;\n    uint public candidatesCount;\n    \n\n    ///votation status\n    enum VotationStatus { CLOSED, OPEN, ENDED }\n    VotationStatus public votationStatus;\n\n    address public admin;\n    uint public totalVotes;\n\n    //events\n    event VotationStatusChanged(VotationStatus newStatus);\n    event NewCandidate(string name);\n    event VoteCasted(address candidate, uint totalVotes);\n\n    //constructor\n    constructor(address _adminAddress) {\n        admin = _adminAddress;\n        votationStatus = VotationStatus.CLOSED;\n    }\n\n    modifier onlyAdmin() {\n        require(msg.sender == admin, \"onlyAdmin: only admin can call this function\");\n        _;\n    }\n\n    //functions\n        \n    function requestToVote() public {\n        require(votationStatus == VotationStatus.CLOSED, \"Votation should be closed to register\");\n        require(!isRegistered[msg.sender], \"You are already registered\");\n        isRegistered[msg.sender] = true;\n        // Admin must approve the voter later\n    }\n\n    function approveVoter(address _voter) public onlyAdmin {\n        require(isRegistered[_voter], \"Voter is not registered\");\n        isApproved[_voter] = true;\n    }\n\n    function startVotation() onlyAdmin public returns (uint) {\n        require(votationStatus == VotationStatus.CLOSED, \"Votation should be closed to start it\");\n        votationStatus = VotationStatus.OPEN;\n        emit VotationStatusChanged(votationStatus);\n        return uint(votationStatus);\n    }\n\n    function endVotation() onlyAdmin public returns (uint) {\n        require(votationStatus == VotationStatus.OPEN, \"Votation should be open to end it\");\n        votationStatus = VotationStatus.ENDED;\n        emit VotationStatusChanged(votationStatus);\n        return uint(votationStatus);\n    }\n\n    function addCandidate(string memory _name) onlyAdmin public {\n        require(votationStatus == VotationStatus.CLOSED, \"Votation should be closed to add candidates\");\n        for (uint i = 0; i < candidatesCount; i++) {\n            if (candidates[i].exists && keccak256(abi.encodePacked(candidates[i].name)) == keccak256(abi.encodePacked(_name))) {\n                require(false, \"Candidate already registered\");                \n            }\n        }\n        candidates[candidatesCount] = Candidate(_name, 0, true);\n        candidatesCount++;\n        emit NewCandidate(_name);\n    }\n\n    function vote(uint _candidate) public {\n        require(votationStatus == VotationStatus.OPEN, \"Votation should be open to cast votes\");\n        require(!asVoted[msg.sender], \"You have already voted\");\n        candidates[_candidate].votes++;\n        asVoted[msg.sender] = true;\n        totalVotes++;\n        emit VoteCasted(msg.sender, candidates[_candidate].votes);\n    }\n\n    function getFinalVotes() public view returns (Candidate[] memory) {\n    require(votationStatus == VotationStatus.ENDED, \"Votation should be ended\");\n    Candidate[] memory result = new Candidate[](candidatesCount);\n    for (uint i = 0; i < candidatesCount; i++) {\n        result[i] = candidates[i];\n    }\n    return result;\n}\n\n}"
+      }
+    }
+  }
+}
